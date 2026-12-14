@@ -1,3 +1,4 @@
+# basic syntax features we need for the toy model to work
 class Const:
     def __init__(self, inp_bool):
         self.val = inp_bool
@@ -77,9 +78,19 @@ class Observe:
     def __eq__(self, other):
         return isinstance(other, Observe) and self.evidence == other.evidence and self.body == other.body
 
-test_programme = Let("a", Flip(0.3),
-                 Let("b", Flip(0.8),
-                 Observe(Or(Var("a"), Var("b")),
-                 Var("a"))))
+# only execute if this file is the main file we're running:
+if __name__ == "__main__":
+    test_programme = Let("a", Flip(0.3),
+                     Let("b", Flip(0.8),
+                         Observe(Or(Var("a"), Var("b")),
+                                 Var("a"))))
+    print(test_programme)
 
-print(test_programme)
+''' 
+test_programme translates to:
+a = flip(0.3)
+b = flip(0.8)
+observe a or b
+return a
+'''
+
