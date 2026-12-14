@@ -1,4 +1,4 @@
-from syntax_tree.py import *
+from syntax_tree import *
 import itertools
 
 # keep track of the built world
