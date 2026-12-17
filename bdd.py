@@ -18,7 +18,7 @@ class Node():
         return self.hi if name == self.name else self
 
 
-ZERO = Node("ZERO", None, None)
+ZERO = Node("ZERO", None, None) # terminals
 ONE = Node("ONE", None, None)
 
 
@@ -57,13 +57,13 @@ def list_vars(program, curr):
     if isinstance(program, Not):
         return list_vars(program.child, curr)
 
-    return list(set(curr))
+    return curr
 
 class BDD():
 
     def __init__(self, program):
         # implement rule i.e. max 2 heads later?
-        self.vars = list_vars(program, [])
+        self.vars = list(set(list_vars(program, [])))
         self.order = {v : i for i, v in enumerate(self.vars)}
         # experiment with different ordering sometime
         self.num_vars = len(self.vars)
@@ -173,7 +173,6 @@ class BDD():
         hi_edges = [] # containing pair of tuples [(x1, y1), (x2, y2)]
         lo_edges = []
         level_idx = [-(ct // 2) for ct in level_cts]
-
         max_depth = len(level_cts)
         # predraw the terminals
         xs.append(-1)
@@ -184,7 +183,7 @@ class BDD():
         labels.append("ONE")
 
 
-        def traverse(n, depth):
+        def traverse(n):
 
             y = self.order[n.name]
             x = level_idx[y]
@@ -200,7 +199,7 @@ class BDD():
                 else:
                     ch_y = self.order[n.lo.name]
                     lo_edges.append([(x, -y), (level_idx[ch_y], -ch_y)])
-                    traverse(n.lo, depth + 1)
+                    traverse(n.lo)
 
             if n.hi is not None:
                 if n.hi == ZERO:
@@ -210,12 +209,9 @@ class BDD():
                 else:
                     ch_y = self.order[n.hi.name]
                     hi_edges.append([(x, -y), (level_idx[ch_y], -ch_y)])
-                    traverse(n.hi, depth + 1)
+                    traverse(n.hi)
 
-
-
-
-        traverse(self.root, 0)
+        traverse(self.root)
         fig, ax = plt.subplots()
 
         ax.plot(xs, ys, 'o')
@@ -231,8 +227,7 @@ class BDD():
         return ax
 
 
-test1 = And(Or(Var("a"), Var("b")), Var("c"))
-# test1 = And(Var("a"), Var("b"))
+test1 = Or(Or(Var("a"), Var("b")), Or(Var("a"), Var("d")))
 
 test = BDD(test1)
 ax = test.print()
