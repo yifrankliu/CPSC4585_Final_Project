@@ -60,9 +60,25 @@ def list_vars(program, curr):
     return curr
 
 class BDD():
+    def __init__(self, mode, *args):
+        if mode == "Program":
+            self._init_prog(*args)
+        elif mode == "Rule":
+            self._init_rule(*args)
 
-    def __init__(self, program):
-        # implement rule i.e. max 2 heads later?
+    def _init_rule(self, rule, n):
+        # create a BDD that agrees to the given rule function
+        # over n flips
+        # for example, max 2 heads in a row could be implemented into a rule function,
+        # and it could be done over 2 coins.
+        self.vars = ["x" + str(i) for i in range(n)]
+        self.order = {v : i for i, v in enumerate(self.vars)}
+        self.rule = rule
+        self.nodes = {}
+        self.root = self.create_rule(rule, n)
+
+
+    def _init_prog(self, program):
         self.vars = list(set(list_vars(program, [])))
         self.order = {v : i for i, v in enumerate(self.vars)}
         # experiment with different ordering sometime
@@ -91,6 +107,27 @@ class BDD():
         n = Node(name, lo, hi)
         self.nodes[(name, lo, hi)] = n
         return self.nodes[(name, lo, hi)]
+
+    def create_rule(self, rule, n):
+        def recurse(curr):
+            verify = rule(curr)
+            if verify == 1:
+                # short circuit true
+                return ONE
+            elif verify == -1:
+                return ZERO
+            elif len(curr) == n:
+                return ONE
+            # try treating the flip as false
+            lo = recurse(curr + [False])
+
+            # try the flip as true
+            hi = recurse(curr + [True])
+            # create a node for the flip
+            return self.make(self.vars[len(curr)], lo, hi)
+
+        return recurse([])
+
 
     def apply(self, prog):
         # apply of a program should return a node
@@ -155,16 +192,19 @@ class BDD():
         # level counts
         level_cts = []
         q = deque([self.root])
+        seen = {ZERO, ONE}
         while q:
             ct = len(q)
             level_cts.append(ct)
             for _ in range(ct):
                 node = q.popleft()
                 if node.lo:
-                    if node.lo != ZERO and node.lo != ONE:
+                    if node.lo not in seen:
+                        seen.add(node.lo)
                         q.append(node.lo)
                 if node.hi:
-                    if node.hi != ZERO and node.hi != ONE:
+                    if node.hi not in seen:
+                        seen.add(node.hi)
                         q.append(node.hi)
 
         xs = [] # three parallel arrays for point data
@@ -182,6 +222,9 @@ class BDD():
         labels.append("ZERO")
         labels.append("ONE")
 
+        # maintain a dict of existing nodes locations
+        # node.name : (x, y)
+        d = {ZERO : (-1, -max_depth), ONE : (1, -max_depth)}
 
         def traverse(n):
 
@@ -190,22 +233,19 @@ class BDD():
             xs.append(x)
             ys.append(-y)
             labels.append(n.name)
+            d[n] = (x, -y)
             level_idx[y] += 1
             if n.lo is not None:
-                if n.lo == ZERO:
-                    lo_edges.append([(x, -y), (-1, -max_depth)])
-                elif n.lo == ONE:
-                    lo_edges.append([(x, -y), (1, -max_depth)])
+                if n.lo in d:
+                    lo_edges.append([(x, -y), d[n.lo]])
                 else:
                     ch_y = self.order[n.lo.name]
                     lo_edges.append([(x, -y), (level_idx[ch_y], -ch_y)])
                     traverse(n.lo)
 
             if n.hi is not None:
-                if n.hi == ZERO:
-                    hi_edges.append([(x, -y), (-1, -max_depth)])
-                elif n.hi == ONE:
-                    hi_edges.append([(x, -y), (1, -max_depth)])
+                if n.hi in d:
+                    hi_edges.append([(x, -y), d[n.hi]])
                 else:
                     ch_y = self.order[n.hi.name]
                     hi_edges.append([(x, -y), (level_idx[ch_y], -ch_y)])
@@ -226,9 +266,28 @@ class BDD():
         ax.add_collection(lolc)
         return ax
 
-
+#
 test1 = Or(Or(Var("a"), Var("b")), Or(Var("a"), Var("d")))
 
-test = BDD(test1)
+test = BDD("Program", test1)
 ax = test.print()
 plt.show()
+
+# no more than two heads in a row
+def rule1(flips):
+    # -1 for shortcircuit false
+    # 0 for inconclusive (keep running)
+    # 1 for shortcircuit true
+    # default behavior is true (i.e. if reached n flips, return true)
+
+    if len(flips) < 2:
+        return 0
+    if flips[-1] == True and flips[-2] == True:
+        return -1
+    return 0
+
+
+test2 = BDD("Rule",rule1, 5)
+ax = test2.print()
+plt.show()
+
