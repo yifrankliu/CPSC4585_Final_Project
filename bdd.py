@@ -22,7 +22,7 @@ ZERO = Node("ZERO", None, None) # terminals
 ONE = Node("ONE", None, None)
 
 
-def list_vars(program, curr):
+def list_vars(program, curr, flip_only = False):
     '''
     Returns a list of all the variables in the given program.
     Will likely need to be turned into a set
@@ -30,6 +30,12 @@ def list_vars(program, curr):
     :param curr: For recursive purposes. Call as empty list initially
     :return: A list of variable names
     '''
+
+    # flip only doesn't do anything yet, but currently passing a complex let statement
+    # such as Let("C", Or(Var("b", Var("b")), ...) into
+    # BDD will return a BDD that does not expand that let statement into
+    # its constituent flips
+    # relately, the visualizer will never show the expansion of the let either
     if isinstance(program, Flip):
         return curr
 
@@ -65,25 +71,35 @@ class BDD():
             self._init_prog(*args)
         elif mode == "Rule":
             self._init_rule(*args)
+        elif mode == "Conditional Rule":
+            self._init_rule(*args)
+        else:
+            raise NotImplementedError
 
-    def _init_rule(self, rule, n):
+    def _init_rule(self, rule, probs):
         # create a BDD that agrees to the given rule function
         # over n flips
         # for example, max 2 heads in a row could be implemented into a rule function,
         # and it could be done over 2 coins.
-        self.vars = ["x" + str(i) for i in range(n)]
+        self.num_vars = len(probs)
+        self.probs = probs
+        self.vars = ["x" + str(i) for i in range(self.num_vars)]
         self.order = {v : i for i, v in enumerate(self.vars)}
+
         self.rule = rule
         self.nodes = {}
-        self.root = self.create_rule(rule, n)
+        self.root = self.create_rule(rule, self.num_vars)
 
 
     def _init_prog(self, program):
+        # currently does not support nonanonymous flipping
+        # (any time a flip occurs, it must be a part of a let statement)
         self.vars = list(set(list_vars(program, [])))
         self.order = {v : i for i, v in enumerate(self.vars)}
         # experiment with different ordering sometime
         self.num_vars = len(self.vars)
         self.nodes = {}
+        self.probs = [-1] * self.num_vars
         self.root = self.apply(program)
 
 
@@ -131,6 +147,18 @@ class BDD():
 
     def apply(self, prog):
         # apply of a program should return a node
+        # unfortunately, I implemented first with fair coins only
+        # and added Flip after, so the creation of nodes is variables first
+        # instead of flips first as it should be
+        # grizzly stuff.
+        if isinstance(prog, Let):
+            val = self.apply(prog.value)
+            self.probs[self.order[prog.name]] = self.compute_node(val)
+            return self.apply(prog.body)
+
+        if isinstance(prog, Flip):
+            return prog.p
+
         if isinstance(prog, Var):
             return self.make(prog.name, ZERO ,ONE)
 
@@ -184,50 +212,74 @@ class BDD():
             return prog
 
         else:
-            raise NotImplementedError
+            raise NotImplementedError(f"{type(prog)} is unsupported")
+    def compute_node(self, n):
+        if n is None:
+            return 0
+        if not isinstance(n, Node):
+            # to make flip work
+            return n
+        elif n == ZERO:
+            return 0
+        elif n == ONE:
+            return 1
+        if self.probs[self.order[n.name]] == -1:
+            raise ValueError("Used a variable with unassigned probability")
+        p = self.probs[self.order[n.name]]
+        return (1 - p) * self.compute_node(n.lo) + p * self.compute_node(n.hi)
 
-    def print(self):
+    def compute(self):
+        return self.compute_node(self.root)
+
+    def print(self, omitZero = False, showWeights = False):
+        '''
+
+        :param omitZero: Only visualizes nodes that can point to true
+        :param showWeights: Self explanatory
+        :return: a plt ax object. Use with ax = my.print(); plt.show()
+        '''
         # for each level, count how many in the level, center around 0 , -level
         # and plot.
         # level counts
-        level_cts = []
+        level_cts = [0] * self.num_vars
         q = deque([self.root])
         seen = {ZERO, ONE}
         while q:
-            ct = len(q)
-            level_cts.append(ct)
-            for _ in range(ct):
-                node = q.popleft()
-                if node.lo:
-                    if node.lo not in seen:
-                        seen.add(node.lo)
-                        q.append(node.lo)
-                if node.hi:
-                    if node.hi not in seen:
-                        seen.add(node.hi)
-                        q.append(node.hi)
+            node = q.popleft()
+            level_cts[self.order[node.name]] += 1
+            if node.lo:
+                if node.lo not in seen:
+                    seen.add(node.lo)
+                    q.append(node.lo)
+            if node.hi:
+                if node.hi not in seen:
+                    seen.add(node.hi)
+                    q.append(node.hi)
 
         xs = [] # three parallel arrays for point data
         ys = []
         labels = []
         hi_edges = [] # containing pair of tuples [(x1, y1), (x2, y2)]
         lo_edges = []
-        level_idx = [-(ct // 2) for ct in level_cts]
+        hi_edge_vals = []
+        lo_edge_vals = []
+        level_idx = [-(ct / 2) + 0.5 for ct in level_cts]
         max_depth = len(level_cts)
         # predraw the terminals
-        xs.append(-1)
+        if not omitZero:
+            xs.append(-1)
+            ys.append(-max_depth)
+            labels.append("ZERO")
+
         xs.append(1)
         ys.append(-max_depth)
-        ys.append(-max_depth)
-        labels.append("ZERO")
         labels.append("ONE")
 
         # maintain a dict of existing nodes locations
-        # node.name : (x, y)
-        d = {ZERO : (-1, -max_depth), ONE : (1, -max_depth)}
+        # node : (x, y)
+        d = {ZERO : (-1.0, -max_depth), ONE : (1.0, -max_depth)}
 
         def traverse(n):
-
             y = self.order[n.name]
             x = level_idx[y]
             xs.append(x)
@@ -235,17 +287,23 @@ class BDD():
             labels.append(n.name)
             d[n] = (x, -y)
             level_idx[y] += 1
+            p = self.probs[self.order[n.name]]
             if n.lo is not None:
+                lo_edge_vals.append(1 - p)
                 if n.lo in d:
-                    lo_edges.append([(x, -y), d[n.lo]])
+                    if not omitZero or n.lo != ZERO:
+                        lo_edges.append([(x, -y), d[n.lo]])
+
                 else:
                     ch_y = self.order[n.lo.name]
                     lo_edges.append([(x, -y), (level_idx[ch_y], -ch_y)])
                     traverse(n.lo)
 
             if n.hi is not None:
+                hi_edge_vals.append(p)
                 if n.hi in d:
-                    hi_edges.append([(x, -y), d[n.hi]])
+                    if not omitZero or n.hi != ZERO:
+                        hi_edges.append([(x, -y), d[n.hi]])
                 else:
                     ch_y = self.order[n.hi.name]
                     hi_edges.append([(x, -y), (level_idx[ch_y], -ch_y)])
@@ -259,21 +317,24 @@ class BDD():
         for i in range(len(xs)):
             ax.annotate('%s' %labels[i], xy=(xs[i] + 0.025, ys[i]+0.025))
 
-        hilc = LineCollection(hi_edges, linewidths=2)
-        lolc = LineCollection(lo_edges, linewidths=2, linestyle='dotted')
+        if showWeights:
+            for e, val in zip(lo_edges, lo_edge_vals):
+                # lo edge has form[(x1, y1), (x2, y2)]
+                ax.annotate('%.3f' %val, xy=(0.66 * e[0][0] + 0.33 * e[1][0],
+                                               0.66 * e[0][1] + 0.33 * e[1][1]), color='red')
+            for e, val in zip(hi_edges, hi_edge_vals):
+                # lo edge has form[(x1, y1), (x2, y2)]
+                ax.annotate('%.3f' %val, xy=(0.66 * e[0][0] + 0.33 * e[1][0],
+                                               0.66 * e[0][1] + 0.33 * e[1][1]), color='green')
+
+        hilc = LineCollection(hi_edges, linewidths=2, edgecolors='green')
+        lolc = LineCollection(lo_edges, linewidths=2, linestyle='dotted', edgecolors='red')
 
         ax.add_collection(hilc)
         ax.add_collection(lolc)
         return ax
 
-#
-test1 = Or(Or(Var("a"), Var("b")), Or(Var("a"), Var("d")))
-
-test = BDD("Program", test1)
-ax = test.print()
-plt.show()
-
-# no more than two heads in a row
+# no two heads in a row
 def rule1(flips):
     # -1 for shortcircuit false
     # 0 for inconclusive (keep running)
@@ -286,8 +347,41 @@ def rule1(flips):
         return -1
     return 0
 
+def rule2(flips):
+    # no more than two heads in a group of 2
 
-test2 = BDD("Rule",rule1, 5)
-ax = test2.print()
-plt.show()
+    # and the 2nd coin is heads?
+    if len(flips) < 2:
+        return 0
+    if len(flips) == 2:
+        if not flips[-1]:
+            return -1
+    if flips[-1] == True and flips[-2] == True:
+        return -1
+    return 0
+
+
+#
+# test_programme = Let("a", Flip(0.3),
+#                      Let("b", Flip(0.8),
+#                          Or(Var("a"), Var("b")),
+#                                  ))
+# test = BDD("Program", test_programme)
+# print(test.compute())
+# ax = test.print()
+# plt.show()
+
+# nested_test_prog = Let("C",
+#                   Let("a", Flip(0.3), Let("b", Flip(0.8), Or(Var("a"), Var("b")))),
+#                   Let("d", Flip(0.4), And(Var("C"), Var("d")))
+#                   )
+# test3 = BDD("Program", nested_test_prog)
+# print(test3.compute())
+# ax = test3.print(showEdges=True)
+# plt.show()
+
+# test2 = BDD("Rule",rule1, [0.3] * 5)
+# print(test2.compute())
+# ax = test2.print(omitZero = True, showEdges = True)
+# plt.show()
 
