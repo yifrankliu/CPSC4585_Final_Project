@@ -304,7 +304,8 @@ class BDD():
         lo_edges = []
         hi_edge_vals = []
         lo_edge_vals = []
-        level_idx = [-(ct / 2) + 0.5 for ct in level_cts]
+        noise = 0.2
+        level_idx = [-(ct / 2) + 0.5 + (noise * random.random() - noise / 2) for ct in level_cts]
         max_depth = len(level_cts)
         # predraw the terminals
         if not omitZero:
@@ -436,36 +437,59 @@ def rule3(flips):
 # ax = test2.print(omitZero = True, showWeights = True)
 # plt.show()
 
+def rule4(flips):
+    n = len(flips) // 2
+    for i in range(n):
+        if flips[i] is not None and flips[n + i] is not None:
+            if flips[i] != flips[n + i]:
+                return -1
+    return 0
+
 ## an example of brute force searching for an optimal BDD
 # note that rule3 is the usual no HH rule
 # but coded to fit the permute-compatible format
 # that is, using a bunch of None's
+# rule 4 is similar
+def exhaustive_search(rl, findOptimal=True):
+    def create_perms(lst):
+        # i think this generates duplicates but whatever
+        # its exhaustive
+        if len(lst) == 1:
+            return [lst]
+        res = []
+        for i in range(len(lst)):
+            for item in create_perms(lst[:i] + lst[i+1:]):
+                res.append([lst[i]] + item)
+        return res
 
-def create_perms(lst):
-    # i think this generates duplicates but whatever
-    # its exhaustive
-    if len(lst) == 1:
-        return [lst]
-    res = []
-    for i in range(len(lst)):
-        for item in create_perms(lst[:i] + lst[i+1:]):
-            res.append([lst[i]] + item)
-    return res
+    n = 6
+    if findOptimal:
+        res = 2 ** n
+    else:
+        res = 0
 
-n = 5
-res = 2 ** n
-best = []
-for perm in create_perms(list(range(n))):
-    bdd = BDD("Rule", rule3, [0.3] * n, False, perm)
-    l = len(bdd.nodes)
-    if l < res:
-        best = perm
-        res = l
+    best = []
+    for perm in create_perms(list(range(n))):
+        bdd = BDD("Rule", rl, [0.5] * n, False, perm)
+        l = len(bdd.nodes)
+        if findOptimal:
+            if l < res:
+                best = perm
+                res = l
+        else:
+            if l > res:
+                best = perm
+                res = l
+
+    if findOptimal:
+        print(f"optimal is {res} nodes")
+    else:
+        print(f"worst is {res} nodes")
+    print(best)
+
+    optim = BDD("Rule", rl, [0.5] * n, False, best)
+    ax = optim.print(omitZero=True)
+    plt.show()
 
 
-print(f"optimal is {res}")
-print(best)
-
-optim = BDD("Rule", rule3, [0.3] * n, False, best)
-ax = optim.print()
-plt.show()
+exhaustive_search(rule3, False)
