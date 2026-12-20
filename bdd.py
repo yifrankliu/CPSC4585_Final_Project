@@ -427,12 +427,45 @@ def rule3(flips):
 # print(test3.compute())
 # ax = test3.print(showWeights=True)
 # plt.show()
-n = 5
-perm = list(range(n))
-random.shuffle(perm)
-test2 = BDD("Rule",rule3, [0.3] * n, False, perm)
-print(test2.compute())
-print(len(test2.nodes))
-ax = test2.print(omitZero = True, showWeights = True)
-plt.show()
+# n = 5
+# perm = list(range(n))
+# random.shuffle(perm)
+# test2 = BDD("Rule",rule3, [0.3] * n, False, perm)
+# print(test2.compute())
+# print(len(test2.nodes))
+# ax = test2.print(omitZero = True, showWeights = True)
+# plt.show()
 
+## an example of brute force searching for an optimal BDD
+# note that rule3 is the usual no HH rule
+# but coded to fit the permute-compatible format
+# that is, using a bunch of None's
+
+def create_perms(lst):
+    # i think this generates duplicates but whatever
+    # its exhaustive
+    if len(lst) == 1:
+        return [lst]
+    res = []
+    for i in range(len(lst)):
+        for item in create_perms(lst[:i] + lst[i+1:]):
+            res.append([lst[i]] + item)
+    return res
+
+n = 5
+res = 2 ** n
+best = []
+for perm in create_perms(list(range(n))):
+    bdd = BDD("Rule", rule3, [0.3] * n, False, perm)
+    l = len(bdd.nodes)
+    if l < res:
+        best = perm
+        res = l
+
+
+print(f"optimal is {res}")
+print(best)
+
+optim = BDD("Rule", rule3, [0.3] * n, False, best)
+ax = optim.print()
+plt.show()
