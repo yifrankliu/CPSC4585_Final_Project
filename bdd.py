@@ -3,6 +3,7 @@ from syntax_tree import *
 from collections import deque
 import igraph as ig
 import plotly.graph_objects as go
+import random
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 
@@ -76,19 +77,25 @@ class BDD():
         else:
             raise NotImplementedError
 
-    def _init_rule(self, rule, probs):
+    def _init_rule(self, rule, probs, markov=True, permutation=None):
         # create a BDD that agrees to the given rule function
         # over n flips
         # for example, max 2 heads in a row could be implemented into a rule function,
         # and it could be done over 2 coins.
         self.num_vars = len(probs)
         self.probs = probs
-        self.vars = ["x" + str(i) for i in range(self.num_vars)]
+        self.vars = [None] * self.num_vars
+        # self.vars = ["x" + str(i) for i in range(self.num_vars)]
+        if permutation is None:
+            permutation = [i for i in range(self.num_vars)]
+        for i in range(self.num_vars):
+            self.vars[permutation[i]] = "x" + str(i)
+
         self.order = {v : i for i, v in enumerate(self.vars)}
 
         self.rule = rule
         self.nodes = {}
-        self.root = self.create_rule(rule, self.num_vars)
+        self.root = self.create_rule(rule, self.num_vars, markov)
 
 
     def _init_prog(self, program):
@@ -102,6 +109,10 @@ class BDD():
         self.probs = [-1] * self.num_vars
         self.root = self.apply(program)
 
+    def _scramble_order(self):
+        # to be called after vars are defined
+        random.shuffle(self.vars)
+        # print(self.vars)
 
     def first(self, v1, v2):
         '''
@@ -124,25 +135,55 @@ class BDD():
         self.nodes[(name, lo, hi)] = n
         return self.nodes[(name, lo, hi)]
 
-    def create_rule(self, rule, n):
-        def recurse(curr):
+    def create_rule(self, rule, n, markov=True):
+        def recurse(curr, idx):
+            # print(f"called on {curr} at idx {idx}")
+            # curr used as a recursive thing in markov case
+            # an array where nones are unexplored otherwise
+            # idx in the non-markov case determines which var is being focused
             verify = rule(curr)
-            if verify == 1:
-                # short circuit true
-                return ONE
-            elif verify == -1:
-                return ZERO
-            elif len(curr) == n:
-                return ONE
-            # try treating the flip as false
-            lo = recurse(curr + [False])
+            if markov:
+                if verify == 1:
+                    # short circuit true
+                    return ONE
+                elif verify == -1:
+                    return ZERO
+                elif len(curr) == n:
+                    return ONE
+            else:
+                if verify == 1:
+                    return ONE
+                elif verify == -1:
+                    return ZERO
+                elif None not in curr:
+                    return ONE
+            if markov:
+                # try treating the flip as false
+                lo = recurse(curr + [False], idx)
 
-            # try the flip as true
-            hi = recurse(curr + [True])
-            # create a node for the flip
-            return self.make(self.vars[len(curr)], lo, hi)
+                # try the flip as true
+                hi = recurse(curr + [True], idx)
 
-        return recurse([])
+                # create a node for the flip
+                return self.make(self.vars[len(curr)], lo, hi)
+            else:
+                # try treating the flip corresponding to the idxth variable
+                # in the order as false
+                f_idx = int(self.vars[idx][1:])
+                curr[f_idx] = False
+                lo = recurse(curr, idx + 1)
+                # similar for true
+                curr[f_idx] = True
+                hi = recurse(curr, idx + 1)
+                curr[f_idx] = None
+
+                # create a node for the flip
+                return self.make(self.vars[idx], lo, hi)
+
+        if markov:
+            return recurse([], 0)
+        else:
+            return recurse([None] * self.num_vars, 0)
 
 
     def apply(self, prog):
@@ -360,6 +401,13 @@ def rule2(flips):
         return -1
     return 0
 
+def rule3(flips):
+    for i in range(1, len(flips)):
+        if flips[i] is not None and flips[i-1] is not None:
+            if flips[i] == True and flips[i-1] == True:
+                return -1
+    return 0
+
 
 #
 # test_programme = Let("a", Flip(0.3),
@@ -377,11 +425,14 @@ def rule2(flips):
 #                   )
 # test3 = BDD("Program", nested_test_prog)
 # print(test3.compute())
-# ax = test3.print(showEdges=True)
+# ax = test3.print(showWeights=True)
 # plt.show()
-
-# test2 = BDD("Rule",rule1, [0.3] * 5)
-# print(test2.compute())
-# ax = test2.print(omitZero = True, showEdges = True)
-# plt.show()
+n = 5
+perm = list(range(n))
+random.shuffle(perm)
+test2 = BDD("Rule",rule3, [0.3] * n, False, perm)
+print(test2.compute())
+print(len(test2.nodes))
+ax = test2.print(omitZero = True, showWeights = True)
+plt.show()
 
