@@ -1,4 +1,4 @@
-from syntax_tree import *
+from A0_syntax_tree import *
 import itertools
 
 # keep track of the built world

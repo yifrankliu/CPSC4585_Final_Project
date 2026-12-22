@@ -1,0 +1,165 @@
+%% CPSC 4585 Final Project -- workshop-style abstract
+%%
+%% Format: two-column SIGPLAN variant of acmart, as recommended in the
+%% assignment description. `nonacm' removes the ACM copyright block, DOI,
+%% conference banner, ACM Reference Format and the CCS/keywords requirement.
+%%
+%% Limits (undergraduate track): main text <= 2 pages.
+%% NOT counted: contributions statement, AI disclosure, references, appendices.
+%% (If anyone in the group is enrolled in CPSC 5585, the limit is 4 pages and
+%% the graduate rubric applies.)
+%%
+%% Build: latexmk -pdf main   (or pdflatex, bibtex, pdflatex, pdflatex)
+\documentclass[sigplan,nonacm]{acmart}
+
+%% Page numbers, so the page limit is easy to check.
+\settopmatter{printfolios=true}
+
+%% acmart already loads amsmath, graphicx, booktabs, hyperref and natbib.
+\usepackage{listings} % for toy-language programs; see snippets at end of file
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, keepspaces=true}
+
+%% Citations are numeric by default. For author-year, uncomment:
+%\citestyle{acmauthoryear}
+
+\begin{document}
+
+\title{TODO: Title}
+
+%% TODO: check names/emails; one \author block per group member.
+\author{Frank Liu}
+\affiliation{%
+  \institution{Yale University}
+  \city{New Haven}
+  \state{Connecticut}
+  \country{USA}}
+\email{frank.liu@yale.edu}
+
+\author{TODO: Teammate Name}
+\affiliation{%
+  \institution{Yale University}
+  \city{New Haven}
+  \state{Connecticut}
+  \country{USA}}
+\email{TODO@yale.edu}
+
+%% Optional. A short abstract costs space in a 2-page paper; most LAFI-style
+%% extended abstracts skip it. If you want one, it must come before \maketitle.
+%\begin{abstract}
+%\end{abstract}
+
+\maketitle
+
+%% ===================== MAIN TEXT (max. 2 pages) =====================
+
+\section{Introduction}
+\label{sec:intro}
+%% Rubric: the question you asked, and why someone should care about the answer.
+%% - State the question in one sentence.
+%% - State what is new (originality: at least a minor extension of existing work).
+
+
+\section{Approach}
+\label{sec:approach}
+%% Rubric: your approach (model / inference method / system / argument).
+%% Code map: syntax_tree.py (language), interpreter.py (enumeration baseline),
+%% bdd.py (BDD compilation).
+
+
+\section{Preliminary Results}
+\label{sec:results}
+%% Rubric: results or preliminary findings -- at least one piece of evidence
+%% (the result of one experiment). Every number reported must come from code
+%% you have vetted and understand.
+
+
+\section{Related Work}
+\label{sec:related}
+%% Rubric: cite at least a few relevant sources and say how your work relates
+%% to EACH one. Starter entries are in references.bib (check them first).
+
+
+\section{Limitations and Future Work}
+\label{sec:future}
+%% Rubric: limitations, and what you would do next if you continued.
+
+
+%% ===================== END OF MAIN TEXT =====================
+%% Everything below does not count toward the page limit.
+
+\section*{Contributions Statement}
+%% One sentence per group member.
+\begin{description}
+  \item[Frank Liu] TODO.
+  \item[TODO: Teammate Name] TODO.
+\end{description}
+
+\section*{AI Disclosure Statement}
+%% Required. Must say:
+%%   (1) which tools you used (chatbot, coding agent, editor autocomplete, ...),
+%%   (2) what you used them for,
+%%   (3) how you checked the output.
+%% Reminder: this LaTeX skeleton and the starter references.bib were prepared
+%% with Claude -- include that here. The main-body writing must be your own.
+TODO.
+
+%% TEMP: prints every entry in references.bib so the skeleton compiles.
+%% DELETE this line once the text has real \cite commands.
+\nocite{*}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+%% Optional appendices (lettered sections). The main text must be intelligible
+%% without them.
+%\appendix
+%\section{Additional Experiment Details}
+
+\end{document}
+
+%% ------------------------------------------------------------------
+%% Snippets (ignored by LaTeX; copy into the body as needed)
+%% ------------------------------------------------------------------
+%%
+%% Figure -- caption BELOW; acmart warns if \Description is missing.
+%% Use figure* for a figure spanning both columns.
+%
+% \begin{figure}
+%   \centering
+%   \includegraphics[width=\linewidth]{figures/example.pdf}
+%   \caption{Caption.}
+%   \Description{Plain-text description of what the figure shows.}
+%   \label{fig:example}
+% \end{figure}
+%
+%% Table -- caption ABOVE; \midrule only between header and data rows.
+%
+% \begin{table}
+%   \caption{Caption.}
+%   \label{tab:example}
+%   \begin{tabular}{lrr}
+%     \toprule
+%     Program & Col.\ A & Col.\ B \\
+%     \midrule
+%     name    & 0       & 0 \\
+%     \bottomrule
+%   \end{tabular}
+% \end{table}
+%
+%% Code listing.
+%
+% \begin{lstlisting}
+% let a = flip 0.3 in
+% let b = flip 0.8 in
+% observe (a || b);
+% a
+% \end{lstlisting}
+%
+%% Numbered equation.
+%
+% \begin{equation}
+%   \label{eq:example}
+%   x = y
+% \end{equation}
+%
+%% Citations: \cite{holtzen2020dice}; with author-year style, \citet / \citep.
