@@ -1,3 +1,9 @@
+'''
+Algorithms to choose best variable ordering to build BDD from,
+includes brute-force build that takes n! time, the sift algorithm,
+and a slightly extended sift algorithm.
+'''
+
 from A2_bdd import BDD
 
 ## an example of brute force searching for an optimal BDD
@@ -5,7 +11,7 @@ from A2_bdd import BDD
 # but coded to fit the permute-compatible format
 # that is, using a bunch of None's
 # rule 4 is similar
-def exhaustive_search(rl, findOptimal=True):
+def exhaustive_search(rl, n, findOptimal=True,):
     def create_perms(lst):
         # i think this generates duplicates but whatever
         # its exhaustive
@@ -17,7 +23,6 @@ def exhaustive_search(rl, findOptimal=True):
                 res.append([lst[i]] + item)
         return res
 
-    n = 6
     if findOptimal:
         res = 2 ** n
     else:
@@ -42,6 +47,4 @@ def exhaustive_search(rl, findOptimal=True):
         print(f"worst is {res} nodes")
     print(best)
 
-    optim = BDD("Rule", rl, [0.5] * n, False, best)
-    ax = optim.print(omitZero=True)
-    plt.show()
+    return best, res

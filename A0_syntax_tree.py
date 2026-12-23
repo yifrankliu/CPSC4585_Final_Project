@@ -1,4 +1,7 @@
-# basic syntax features we need for the toy model to work
+'''
+Syntax Tree data structurue that to store programmes as trees
+to be traversed.
+'''
 class Const:
     def __init__(self, inp_bool):
         self.val = inp_bool

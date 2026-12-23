@@ -1,7 +1,10 @@
+'''
+Script to build BDD from chosen variable ordering and
+to evaluate build BDD.
+'''
+
 from A0_syntax_tree import *
 from collections import deque
-import igraph as ig
-import plotly.graph_objects as go
 import random
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
@@ -82,13 +85,14 @@ class BDD():
         # for example, max 2 heads in a row could be implemented into a rule function,
         # and it could be done over 2 coins.
         self.num_vars = len(probs)
-        self.probs = probs
+        self.probs = [None] * self.num_vars
         self.vars = [None] * self.num_vars
         # self.vars = ["x" + str(i) for i in range(self.num_vars)]
         if permutation is None:
             permutation = [i for i in range(self.num_vars)]
         for i in range(self.num_vars):
             self.vars[permutation[i]] = "x" + str(i)
+            self.probs[permutation[i]] = probs[i]
 
         self.order = {v : i for i, v in enumerate(self.vars)}
 

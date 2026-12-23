@@ -1,5 +1,15 @@
+'''
+Experiment scripts for certain situations that we're
+trying to model, currently just bernoulli trials/coin tosses.
+'''
+
 from A2_bdd import BDD
+from A3_var_ordering_algos import *
 import matplotlib.pyplot as plt
+
+if __name__ == "__main__": # running guard - only ran when we run experiments
+    best, size = exhaustive_search(rule4, 6)
+    print(best, size)   # expect [0, 2, 4, 1, 3, 5] and 9
 
 # no two heads in a row
 def rule1(flips):

@@ -1,3 +1,8 @@
+'''
+Brute-force inference where we keep track of every possible world
+and every valid outcome given a certain event.
+'''
+
 from A0_syntax_tree import *
 import itertools
 
