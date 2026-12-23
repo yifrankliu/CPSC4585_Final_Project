@@ -65,12 +65,16 @@ def order_to_perm(order):
 def build_bdd(rl, n, order):
     return BDD("Rule", rl, [0.5] * n, False, order_to_perm(order))
 
-def rudell_sifting(rl, n, start_order=None, converge=False, max_growth=2):
+# instead of looking through all possible permutations and choosing the best
+# which takes n! time, rudell's takes one node, places it in the best location, 
+# and fixes it.
+def base_rudell_sifting(rl, n, start_order=None, converge=False, max_growth=2):
     if start_order is None:
         order = list(range(n))
     else:
         order = list(start_order)
 
+    # first build the default bdd and record the size
     bdd = build_bdd(rl, n, order)
     size = len(bdd.nodes)
     builds = 1
@@ -91,7 +95,6 @@ def rudell_sifting(rl, n, start_order=None, converge=False, max_growth=2):
             start_pos = order.index(v)
             start_size = size
             rest = order[:start_pos] + order[start_pos + 1:]
-
             best_pos = start_pos
             best_size = size
 
@@ -107,6 +110,82 @@ def rudell_sifting(rl, n, start_order=None, converge=False, max_growth=2):
                         best_pos = pos
                     if s > max_growth * start_size:
                         break
+
+            if best_size < size:
+                order = rest[:best_pos] + [v] + rest[best_pos:]
+                size = best_size
+                improved = True
+
+        if not converge:
+            break
+
+        bdd = build_bdd(rl, n, order)
+        builds += 1
+
+    return order, size, builds
+
+'''
+The following is an extension of the sifting algorithm, where
+we only explore a node's exact next neighbors
+'''
+
+# first a helper function:
+def find_interactions(rl, n):
+    partners = [set() for i in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            for a in (False, True):
+                for b in (False, True):
+                    flips = [None] * n
+                    flips[i] = a
+                    flips[j] = b
+                    if rl(flips) != 0:
+                        partners[i].add(j)
+                        partners[j].add(i)
+    return partners
+
+# rudell's sifting, applied only to neighbors:
+def neighbor_rudell_sifting(rl, n, partners, start_order=None, converge=False):
+    if start_order is None:
+        order = list(range(n))
+    else:
+        order = list(start_order)
+
+    bdd = build_bdd(rl, n, order)
+    size = len(bdd.nodes)
+    builds = 1
+
+    improved = True
+    while improved:
+        improved = False
+
+        level_size = [0] * n
+        for (name, lo, hi) in bdd.nodes:
+            level_size[int(name[1:])] += 1
+
+        coins = sorted(order, key=lambda c: level_size[c], reverse=True)
+
+        for v in coins:
+            start_pos = order.index(v)
+            rest = order[:start_pos] + order[start_pos + 1:]
+
+            positions = set()
+            for u in partners[v]:
+                i = rest.index(u)
+                positions.add(i)        
+                positions.add(i + 1)    
+            positions.discard(start_pos)  
+
+            best_pos = start_pos
+            best_size = size
+
+            for pos in sorted(positions):
+                cand = rest[:pos] + [v] + rest[pos:]
+                s = len(build_bdd(rl, n, cand).nodes)
+                builds += 1
+                if s < best_size:
+                    best_size = s
+                    best_pos = pos
 
             if best_size < size:
                 order = rest[:best_pos] + [v] + rest[best_pos:]
