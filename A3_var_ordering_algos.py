@@ -40,13 +40,7 @@ def exhaustive_search(rl, n, findOptimal=True):
             if l > res:
                 best = perm
                 res = l
-
-    if findOptimal:
-        print(f"optimal is {res} nodes")
-    else:
-        print(f"worst is {res} nodes")
-    print(best)
-
+                
     return best, res
 
 # current bdd takes in an array of var ordering where the index
