@@ -1,3 +1,5 @@
+from A3_var_ordering_algos import *
+from A4_experiments import rule3, rule4
 import time
 import math
 import random
